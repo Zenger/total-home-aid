@@ -1,0 +1,5 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/TotalHomeAid.Api/TotalHomeAid.Api.csproj" />
+  </Folder>
+</Solution>

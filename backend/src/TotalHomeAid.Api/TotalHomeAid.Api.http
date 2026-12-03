@@ -1,0 +1,32 @@
+@host = http://localhost
+@accessToken = paste-access-token-here
+@refreshToken = paste-refresh-token-here
+
+GET {{host}}/health
+###
+GET {{host}}/health/ready
+###
+POST {{host}}/auth/register
+Content-Type: application/json
+
+{ "email": "jane@example.com", "password": "Passw0rd!", "firstName": "Jane", "lastName": "Doe",
+  "accountType": "Customer", "termsAccepted": true, "deviceName": "REST client" }
+###
+POST {{host}}/auth/login
+Content-Type: application/json
+
+{ "email": "jane@example.com", "password": "Passw0rd!", "deviceName": "REST client" }
+###
+POST {{host}}/auth/refresh
+Content-Type: application/json
+
+{ "refreshToken": "{{refreshToken}}" }
+###
+GET {{host}}/users/me
+Authorization: Bearer {{accessToken}}
+###
+GET {{host}}/users/me/sessions
+Authorization: Bearer {{accessToken}}
+###
+GET {{host}}/admin/users?page=1&pageSize=20
+Authorization: Bearer {{accessToken}}

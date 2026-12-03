@@ -1,0 +1,98 @@
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "5432:5432" # for local tools (psql, DBeaver) and `dotnet run`; remove in production
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: ./src/TotalHomeAid.Api
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT}
+      ASPNETCORE_HTTP_PORTS: 8080
+      ConnectionStrings__Default: Host=db;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD};Gss Encryption Mode=Disable
+      Jwt__SigningKey: ${JWT_SIGNING_KEY:?set JWT_SIGNING_KEY in .env (openssl rand -base64 48)}
+      Database__MigrateOnStartup: "true"
+      Database__AdminEmails__0: ${ADMIN_EMAIL:-}
+      RateLimits__AuthPerMinute: ${AUTH_RATE_LIMIT_PER_MINUTE:-20}
+      App__EmailLinkBaseUrl: ${EMAIL_LINK_BASE_URL:-http://localhost}
+      ExternalAuth__Google__ClientIds__0: ${GOOGLE_CLIENT_ID_IOS:-}
+      ExternalAuth__Google__ClientIds__1: ${GOOGLE_CLIENT_ID_ANDROID:-}
+      ExternalAuth__Apple__ClientIds__0: ${APPLE_CLIENT_ID:-}
+      ExternalAuth__Facebook__AppId: ${FACEBOOK_APP_ID:-}
+      ExternalAuth__Facebook__AppSecret: ${FACEBOOK_APP_SECRET:-}
+      Storage__S3__ServiceUrl: http://storage:8333
+      Storage__S3__PublicServiceUrl: ${S3_PUBLIC_URL:-http://localhost:8333}
+      Storage__S3__ForcePathStyle: "true"
+      Storage__S3__CreateBucket: "true"
+      Storage__S3__Bucket: ${S3_BUCKET:-totalhomeaid-media}
+      Storage__S3__AccessKey: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY in .env}
+      Storage__S3__SecretKey: ${S3_SECRET_KEY:?set S3_SECRET_KEY in .env}
+      Email__FromAddress: ${EMAIL_FROM_ADDRESS:-no-reply@totalhomeaid.com}
+      Email__SendGrid__ApiKey: ${SENDGRID_API_KEY:-}
+      Terms__CurrentVersion: ${TERMS_VERSION:-2026-01}
+    depends_on:
+      db:
+        condition: service_healthy
+      storage:
+        condition: service_healthy
+    expose:
+      - "8080"
+
+  # S3-compatible object storage for local development (swap for AWS S3 in production).
+  storage:
+    image: chrislusf/seaweedfs:4.56
+    restart: unless-stopped
+    command: server -dir=/data -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json
+    configs:
+      - source: s3_identities
+        target: /etc/seaweedfs/s3.json
+    volumes:
+      - storage_data:/data
+    ports:
+      - "8333:8333" # presigned download URLs point here; remove in production
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8333/healthz || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - api
+
+configs:
+  s3_identities:
+    content: |
+      {"identities": [{"name": "api", "credentials": [{"accessKey": "${S3_ACCESS_KEY}", "secretKey": "${S3_SECRET_KEY}"}], "actions": ["Admin", "Read", "Write", "List", "Tagging"]}]}
+
+volumes:
+  storage_data:
+  pgdata:
+  caddy_data:
+  caddy_config:
