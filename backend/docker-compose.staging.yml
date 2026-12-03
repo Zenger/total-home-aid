@@ -1,0 +1,26 @@
+# Staging overrides. On the server, .env sets
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.staging.yml
+# so plain `docker compose ...` uses both files.
+services:
+  db:
+    ports: !reset [] # never expose Postgres to the internet
+
+  storage:
+    ports: !reset [] # media is served through Caddy over HTTPS instead
+    deploy:
+      resources:
+        limits:
+          memory: 300m
+
+  api:
+    environment:
+      ASPNETCORE_ENVIRONMENT: Staging
+      OpenApi__Enabled: "true"
+      Storage__S3__PublicServiceUrl: https://${MEDIA_SITE_ADDRESS}
+
+  caddy:
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS}
+      MEDIA_SITE_ADDRESS: ${MEDIA_SITE_ADDRESS}
+    volumes:
+      - ./Caddyfile.staging:/etc/caddy/Caddyfile:ro

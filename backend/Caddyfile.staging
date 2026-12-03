@@ -1,0 +1,17 @@
+# The API
+{$SITE_ADDRESS} {
+	encode zstd gzip
+	reverse_proxy api:8080
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		-Server
+	}
+}
+
+# Media downloads: presigned S3 URLs. The Host header is passed through
+# unchanged, which the S3 signature depends on.
+{$MEDIA_SITE_ADDRESS} {
+	reverse_proxy storage:8333
+	header -Server
+}

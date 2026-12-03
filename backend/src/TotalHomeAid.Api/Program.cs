@@ -209,7 +209,8 @@ app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 
-if (app.Environment.IsDevelopment())
+// Swagger is on in Development, and wherever OpenApi:Enabled is set (staging). Keep it off in production.
+if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("OpenApi:Enabled"))
 {
     app.MapOpenApi(); // GET /openapi/v1.json
     app.UseSwaggerUI(o =>
