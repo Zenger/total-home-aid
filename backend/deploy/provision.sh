@@ -85,7 +85,7 @@ if [ ! -f "$ENV_FILE" ]; then
 fi
 
 # ---- Nightly database backup at 03:30 ----
-install -d -o "$DEPLOY_USER" -g "$DEPLOY_USER" /var/backups/totalhomeaid
+install -d -m 700 -o "$DEPLOY_USER" -g "$DEPLOY_USER" /var/backups/totalhomeaid
 echo "30 3 * * * $DEPLOY_USER $APP_DIR/backend/deploy/backup.sh >> /var/log/totalhomeaid-backup.log 2>&1" > /etc/cron.d/totalhomeaid-backup
 touch /var/log/totalhomeaid-backup.log && chown "$DEPLOY_USER" /var/log/totalhomeaid-backup.log
 

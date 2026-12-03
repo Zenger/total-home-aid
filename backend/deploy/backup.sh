@@ -2,6 +2,7 @@
 # Nightly Postgres dump, kept for 14 days. Installed as a cron job by provision.sh.
 # Restore:  gunzip -c <file> | docker compose exec -T db psql -U "$POSTGRES_USER" "$POSTGRES_DB"
 set -euo pipefail
+umask 077 # dumps contain password hashes
 cd "$(dirname "$0")/.."   # backend/
 set -a; . ./.env; set +a
 
